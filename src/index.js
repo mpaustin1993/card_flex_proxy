@@ -17,6 +17,21 @@ const app = express();
 app.use(morgan('dev'));
 app.use(express.json({ limit: '1mb' }));
 
+// Authorization middleware (Authorization: Bearer <API_KEY>)
+// Set IOT_API_KEY for a single device key. Enforcement is disabled when not set.
+const IOT_KEYS = process.env.IOT_API_KEY ? [process.env.IOT_API_KEY] : [];
+
+app.use((req, res, next) => {
+	if (!IOT_KEYS.length) return next(); // enforcement disabled when no keys configured
+	const auth = req.headers['authorization'] || req.headers['Authorization'];
+	if (!auth) return res.status(401).json({ error: 'missing_authorization' });
+	const m = auth.match(/^Bearer\s+(.+)$/i);
+	if (!m) return res.status(401).json({ error: 'invalid_authorization_format' });
+	const key = m[1];
+	if (!IOT_KEYS.includes(key)) return res.status(403).json({ error: 'invalid_api_key' });
+	next();
+});
+
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
