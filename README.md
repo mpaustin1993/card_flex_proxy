@@ -63,6 +63,29 @@ Then request a card:
 curl -H "Authorization: Bearer my-device-key" "http://localhost:3000/cards/19437"
 ```
 
+Deploying to Cloud Run (recommended)
+
+1. Build and push the container (replace `$PROJECT_ID`):
+
+```bash
+gcloud builds submit --tag gcr.io/$PROJECT_ID/card-flex-proxy
+```
+
+2. Deploy to Cloud Run:
+
+```bash
+gcloud run deploy card-flex-proxy \
+	--image gcr.io/$PROJECT_ID/card-flex-proxy \
+	--platform managed --region us-central1 \
+	--allow-unauthenticated \
+	--set-env-vars IOT_API_KEY="your_key",RAPIDAPI_KEY="your_rapidapi_key",RAPIDAPI_HOST="cardmarket-api-tcg.p.rapidapi.com"
+```
+
+Notes:
+- If you need Redis in production, use Cloud Memorystore and configure a Serverless VPC Connector; then set `REDIS_URL` to your Redis instance and deploy with `--vpc-connector`.
+- Cloud Run provides TLS automatically. Use Secret Manager for production secret management instead of plain env vars.
+
+
 Security
 
 - Use `ALLOWED_HOSTS` to restrict upstream hostnames.
