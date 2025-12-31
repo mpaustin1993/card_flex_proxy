@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
 const axios = require('axios');
+const swaggerUi = require('swagger-ui-express');
+const openapi = require('./openapi.json');
 const Cache = require('./cache');
 const createProxy = require('./proxy');
 
@@ -16,6 +18,9 @@ const app = express();
 
 app.use(morgan('dev'));
 app.use(express.json({ limit: '1mb' }));
+
+// Swagger UI
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
 
 // Authorization middleware (Authorization: Bearer <API_KEY>)
 // Set IOT_API_KEY for a single device key. Enforcement is disabled when not set.

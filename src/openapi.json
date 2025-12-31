@@ -1,0 +1,83 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Card Flex Proxy",
+    "version": "0.1.0",
+    "description": "Lightweight proxy for Card APIs with IoT Authorization"
+  },
+  "servers": [
+    { "url": "http://localhost:3000", "description": "Local" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "API Key"
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": {
+          "200": { "description": "OK", "content": { "application/json": { "example": { "ok": true } } } }
+        }
+      }
+    },
+    "/proxy": {
+      "get": {
+        "summary": "Generic proxy (GET)",
+        "description": "Proxy a GET request to an upstream URL specified in the `url` query parameter.",
+        "parameters": [
+          { "name": "url", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Upstream target URL" }
+        ],
+        "responses": {
+          "200": { "description": "Upstream response (proxied)" },
+          "400": { "description": "Bad request" },
+          "403": { "description": "Host not allowed" }
+        },
+        "security": [ { "bearerAuth": [] } ]
+      },
+      "post": {
+        "summary": "Generic proxy (POST)",
+        "parameters": [
+          { "name": "url", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Upstream target URL (or provide in body)" }
+        ],
+        "responses": { "200": { "description": "Upstream response (proxied)" } },
+        "security": [ { "bearerAuth": [] } ]
+      }
+    },
+    "/cards/{id}": {
+      "get": {
+        "summary": "Get card summary",
+        "description": "Returns simplified card info (name, series, price).",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Card summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "series": { "type": "string" },
+                    "price": { "type": "string", "description": "$ formatted price, e.g. $1.45" }
+                  }
+                },
+                "example": { "name": "Charmander", "series": "Base", "price": "$1.45" }
+              }
+            }
+          },
+          "401": { "description": "Missing or invalid Authorization" },
+          "502": { "description": "Upstream error" }
+        },
+        "security": [ { "bearerAuth": [] } ]
+      }
+    }
+  }
+}
