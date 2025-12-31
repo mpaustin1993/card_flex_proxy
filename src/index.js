@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
+const axios = require('axios');
 const Cache = require('./cache');
 const createProxy = require('./proxy');
 
@@ -24,13 +25,34 @@ app.all('/proxy', proxyHandler);
 
 // Convenience route for Cardmarket API: /cardmarket/cards/:id
 const RAPIDAPI_HOST = process.env.RAPIDAPI_HOST || 'cardmarket-api-tcg.p.rapidapi.com';
-app.get('/cards/:id', (req, res, next) => {
+app.get('/cards/:id', async (req, res) => {
 	const id = encodeURIComponent(req.params.id);
 	const extra = { ...req.query };
 	delete extra.url;
 	const qs = Object.entries(extra).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
-	req.query.url = `https://${RAPIDAPI_HOST}/pokemon/cards/${id}${qs ? '?' + qs : ''}`;
-	return proxyHandler(req, res, next);
+	const url = `https://${RAPIDAPI_HOST}/pokemon/cards/${id}${qs ? '?' + qs : ''}`;
+
+	try {
+		const headers = { 'x-rapidapi-host': RAPIDAPI_HOST };
+		if (process.env.RAPIDAPI_KEY) headers['x-rapidapi-key'] = process.env.RAPIDAPI_KEY;
+
+		const upstream = await axios.get(url, { headers, timeout: 15000, validateStatus: () => true });
+		const status = upstream.status || 200;
+		const body = upstream.data || {};
+		const card = body.data || body;
+
+		if (status !== 200) return res.status(status).json(body);
+				const name = card && card.name ? card.name : null;
+				const series = card && card.series && card.series.name
+					? card.series.name
+					: (card && card.episode && card.episode.series && card.episode.series.name ? card.episode.series.name : null);
+				const usd_price_raw = card && card.prices && card.prices.tcg_player ? card.prices.tcg_player.market_price : null;
+				const usd_price = usd_price_raw != null ? `$${Number(usd_price_raw).toFixed(2)}` : null;
+
+				return res.json({ name, series, price: usd_price });
+	} catch (err) {
+		return res.status(502).json({ error: 'upstream_error', message: err.message });
+	}
 });
 
 app.listen(PORT, () => console.log(`Proxy listening on ${PORT}`));
