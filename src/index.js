@@ -13,7 +13,8 @@ const CACHE_TTL = parseInt(process.env.CACHE_TTL || '60', 10);
 const ALLOWED_HOSTS = process.env.ALLOWED_HOSTS ? process.env.ALLOWED_HOSTS.split(',').map(s => s.trim()).filter(Boolean) : [];
 const CACHE_METHODS = process.env.CACHE_METHODS ? process.env.CACHE_METHODS.split(',').map(s => s.trim().toUpperCase()) : ['GET'];
 
-const cache = new Cache({ redisUrl: REDIS_URL, ttl: CACHE_TTL });
+// Use in-memory cache to avoid Redis costs for now
+const cache = new Cache({ ttl: CACHE_TTL });
 const app = express();
 
 app.use(morgan('dev'));
