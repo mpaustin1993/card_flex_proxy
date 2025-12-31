@@ -46,6 +46,17 @@ function createProxy({ cache, allowedHosts = [], ttl = 60, allowCacheMethods = [
       };
       delete axiosOpts.headers.host;
 
+      // If the target host matches the RapidAPI host, attach required RapidAPI headers
+      try {
+        const rapidHost = process.env.RAPIDAPI_HOST || 'cardmarket-api-tcg.p.rapidapi.com';
+        const rapidKey = process.env.RAPIDAPI_KEY || process.env.A_RAPIDAPI_KEY;
+        const targetHost = new URL(target).hostname;
+        if (targetHost === rapidHost) {
+          axiosOpts.headers['x-rapidapi-host'] = rapidHost;
+          if (rapidKey) axiosOpts.headers['x-rapidapi-key'] = rapidKey;
+        }
+      } catch (e) {}
+
       const upstream = await axios(axiosOpts);
       const responseHeaders = upstream.headers || {};
       const responseBody = upstream.data;

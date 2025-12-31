@@ -16,8 +16,21 @@ const app = express();
 app.use(morgan('dev'));
 app.use(express.json({ limit: '1mb' }));
 
+
 app.get('/health', (req, res) => res.json({ ok: true }));
 
-app.all('/proxy', createProxy({ cache, allowedHosts: ALLOWED_HOSTS, ttl: CACHE_TTL, allowCacheMethods: CACHE_METHODS }));
+const proxyHandler = createProxy({ cache, allowedHosts: ALLOWED_HOSTS, ttl: CACHE_TTL, allowCacheMethods: CACHE_METHODS });
+app.all('/proxy', proxyHandler);
+
+// Convenience route for Cardmarket API: /cardmarket/cards/:id
+const RAPIDAPI_HOST = process.env.RAPIDAPI_HOST || 'cardmarket-api-tcg.p.rapidapi.com';
+app.get('/cards/:id', (req, res, next) => {
+	const id = encodeURIComponent(req.params.id);
+	const extra = { ...req.query };
+	delete extra.url;
+	const qs = Object.entries(extra).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+	req.query.url = `https://${RAPIDAPI_HOST}/pokemon/cards/${id}${qs ? '?' + qs : ''}`;
+	return proxyHandler(req, res, next);
+});
 
 app.listen(PORT, () => console.log(`Proxy listening on ${PORT}`));
