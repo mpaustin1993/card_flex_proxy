@@ -63,13 +63,11 @@ app.get('/cards/:id', async (req, res) => {
 
     if (status !== 200) return res.status(status).json(body);
     const name = card && card.name ? card.name : null;
-    const series = card && card.series && card.series.name
-      ? card.series.name
-      : (card && card.episode && card.episode.series && card.episode.series.name ? card.episode.series.name : null);
+    const episode = card && card.episode && card.episode.name ? card.episode.name : null;    
     const usd_price_raw = card && card.prices && card.prices.tcg_player ? card.prices.tcg_player.market_price : null;
     const usd_price = usd_price_raw != null ? `$${Number(usd_price_raw).toFixed(2)}` : null;
 
-    return res.json({ name, series, price: usd_price });
+    return res.json({ name, episode, price: usd_price });
   } catch (err) {
     return res.status(502).json({ error: 'upstream_error', message: err.message });
   }
