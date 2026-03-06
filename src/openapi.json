@@ -52,7 +52,7 @@
     "/cards/{id}": {
       "get": {
         "summary": "Get card summary",
-        "description": "Returns simplified card info (name, series, price).",
+        "description": "Returns simplified card info (name, episode, price).",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
         ],
@@ -65,11 +65,11 @@
                   "type": "object",
                   "properties": {
                     "name": { "type": "string" },
-                    "series": { "type": "string" },
+                    "episode": { "type": "string" },
                     "price": { "type": "string", "description": "$ formatted price, e.g. $1.45" }
                   }
                 },
-                "example": { "name": "Charmander", "series": "Base", "price": "$1.45" }
+                "example": { "name": "Charmander", "episode": "Base", "price": "$1.45" }
               }
             }
           },

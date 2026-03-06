@@ -1,0 +1,8 @@
+node_modules
+npm-debug.log
+.DS_Store
+.git
+.env
+functions/node_modules
+functions/package-lock.json
+coverage
