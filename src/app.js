@@ -45,12 +45,30 @@ app.all('/proxy', proxyHandler);
 
 // Convenience route for Cardmarket API: /cards/:id
 const RAPIDAPI_HOST = process.env.RAPIDAPI_HOST || 'cardmarket-api-tcg.p.rapidapi.com';
+const EUR_USD_CACHE_KEY = '__eur_usd_rate__';
+const EUR_USD_TTL = 3600;
+
+async function getEurToUsdRate() {
+  try {
+    const cached = await cache.get(EUR_USD_CACHE_KEY);
+    if (cached) return cached;
+  } catch (e) {}
+  try {
+    const r = await axios.get('https://open.er-api.com/v6/latest/EUR', { timeout: 5000 });
+    const rate = r.data && r.data.rates && r.data.rates.USD;
+    if (rate) {
+      try { await cache.set(EUR_USD_CACHE_KEY, rate, EUR_USD_TTL); } catch (e) {}
+      return rate;
+    }
+  } catch (e) {}
+  return 1.1; // fallback rate
+}
+
 app.get('/cards/:id', async (req, res) => {
   const id = encodeURIComponent(req.params.id);
-  const extra = { ...req.query };
-  delete extra.url;
-  const qs = Object.entries(extra).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
-  const url = `https://${RAPIDAPI_HOST}/pokemon/cards/${id}${qs ? '?' + qs : ''}`;
+  const { grading_company, grade } = req.query;
+
+  const url = `https://${RAPIDAPI_HOST}/pokemon/cards/${id}`;
 
   try {
     const headers = { 'x-rapidapi-host': RAPIDAPI_HOST };
@@ -62,12 +80,35 @@ app.get('/cards/:id', async (req, res) => {
     const card = body.data || body;
 
     if (status !== 200) return res.status(status).json(body);
-    const name = card && card.name ? card.name : null;
-    const episode = card && card.episode && card.episode.name ? card.episode.name : null;    
-    const usd_price_raw = card && card.prices && card.prices.tcg_player ? card.prices.tcg_player.market_price : null;
-    const usd_price = usd_price_raw != null ? `$${Number(usd_price_raw).toFixed(2)}` : null;
 
-    return res.json({ name, episode, price: usd_price });
+    const name = card && card.name ? card.name : null;
+    const episode = card && card.episode && card.episode.name ? card.episode.name : null;
+
+    let price = null;
+    const isRaw = grading_company && grading_company.toLowerCase() === 'raw';
+
+    if (isRaw) {
+      const tcp = card.prices && card.prices.tcg_player;
+      const rawAmount = tcp ? tcp.market_price : null;
+      if (rawAmount != null) {
+        const amount = tcp.currency === 'EUR' ? rawAmount * await getEurToUsdRate() : rawAmount;
+        price = `$${amount.toFixed(2)}`;
+      }
+    } else if (grading_company && grade) {
+      const ebay = card.prices && card.prices.ebay;
+      const gradeEntry = ebay &&
+        ebay.graded &&
+        ebay.graded[grading_company.toLowerCase()] &&
+        ebay.graded[grading_company.toLowerCase()][String(grade)];
+      const gradedAmount = gradeEntry ? gradeEntry.median_price : null;
+      if (gradedAmount != null) {
+        const currency = ebay.currency;
+        const amount = currency === 'EUR' ? gradedAmount * await getEurToUsdRate() : gradedAmount;
+        price = `$${amount.toFixed(2)}`;
+      }
+    }
+
+    return res.json({ name, episode, price });
   } catch (err) {
     return res.status(502).json({ error: 'upstream_error', message: err.message });
   }
